@@ -261,6 +261,18 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'the handle after setup, rollback-covered publication, and loop start complete.',
       },
       {
+        signature: 'async modelCatalog(agent: Agent, signal?: AbortSignal): Promise<AgentModelCatalog | undefined>',
+        description: 'Read a runtime-owned model directory, or undefined for the ordinary ctx.llm path.',
+        parameters: [{ name: 'agent', description: 'live Agent whose runtime owns the current model selection.' }, { name: 'signal', description: 'optional cancellation signal for product-backed discovery.' }],
+        returns: 'the runtime catalog, or undefined when selection remains owned by `ctx.llm`.',
+      },
+      {
+        signature: 'async selectRuntimeModel( agent: Agent, selection: ModelSelection, signal?: AbortSignal, ): Promise<ModelSelection | undefined>',
+        description: 'Switch through a runtime-owned model seam, or return undefined for the ctx.llm fallback.',
+        parameters: [{ name: 'agent', description: 'live Agent whose future turns receive the selection.' }, { name: 'selection', description: 'complete provider, model, and optional reasoning-effort choice.' }, { name: 'signal', description: 'optional cancellation signal for product-backed validation.' }],
+        returns: 'the accepted runtime selection, or undefined when selection remains owned by `ctx.llm`.',
+      },
+      {
         signature: 'register(agent: Agent): () => void',
         description: 'Register a live agent. Throws if an agent with the same id is already registered. Emits `agent/created` on registration and `agent/disposed` when the calling fiber is disposed — both with the agent\'s scope carrier (`scopeTarget(agent, agent)`): the subject is the agent in hand, so the emits are scope-filtered regardless of which context invoked `register` (calling through `agent.ctx` scopes EFFECTS; dispatch scoping always requires passing the carrier). Returns the disposer.',
         parameters: [{ name: 'agent', description: 'the already-constructed agent to record in the store.' }],
@@ -435,6 +447,56 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Execute one program against the request\'s bindings and capture what it emitted. See the class doc for the resolution contract (error is a result field; rejection means Service Definition contract misuse only).',
         parameters: [{ name: 'request', description: 'the program, its bindings, and the abort signal; the request carries everything the runtime acts on, with no hidden defaults.' }],
         returns: 'the run\'s outcome: completion value (when transferable), the ordered log capture, and the failure (if any).',
+      },
+    ],
+  },
+  {
+    key: 'codexAgent',
+    summary: 'Primary factory whose Agents are backed by persisted Codex threads.',
+    description: 'Primary factory whose Agents are backed by persisted Codex threads.',
+    methods: [
+      {
+        signature: 'async createAgent(ownerCtx: Context, options: CreateAgentOptions): Promise<AgentHandle>',
+        description: 'Create and publish one Agent only after its persistent Codex thread exists.',
+        parameters: [{ name: 'ownerCtx', description: 'caller context that owns the published Agent lifecycle.' }, { name: 'options', description: 'new Session identity, workspace metadata, model choice, and setup callback.' }],
+        returns: 'the published Agent handle linked to the new product thread.',
+      },
+      {
+        signature: 'async resume(ownerCtx: Context, options: ResumeAgentOptions): Promise<AgentHandle>',
+        description: 'Resume a persisted Session through its Codex thread, linking it first only while no turn exists.',
+        parameters: [{ name: 'ownerCtx', description: 'caller context that owns the resumed Agent lifecycle.' }, { name: 'options', description: 'persisted Session identity, model choice, and setup callback.' }],
+        returns: 'the published Agent handle after native resume or safe initial linking succeeds.',
+      },
+      {
+        signature: 'async listModels(agent: Agent, signal?: AbortSignal): Promise<AgentModelCatalog>',
+        description: 'Read the visible model and reasoning-effort directory from Codex app-server.',
+        parameters: [{ name: 'agent', description: 'live Codex Agent whose current selection heads the catalog.' }, { name: 'signal', description: 'optional cancellation signal for model discovery.' }],
+        returns: 'a provider-neutral model catalog backed only by Codex-reported choices.',
+      },
+      {
+        signature: 'async selectModel( agent: Agent, selection: ModelSelection, signal?: AbortSignal, ): Promise<ModelSelection>',
+        description: 'Validate and stage a Codex model choice for the Agent\'s next turn.',
+        parameters: [{ name: 'agent', description: 'live Codex Agent that receives the future selection.' }, { name: 'selection', description: 'requested Codex model and optional reasoning effort.' }, { name: 'signal', description: 'optional cancellation signal for catalog validation.' }],
+        returns: 'the accepted provider-neutral selection.',
+      },
+    ],
+  },
+  {
+    key: 'codexLlm',
+    summary: 'Owns one multiplexed app-server process and routes calls from the ordinary Agent loop.',
+    description: 'Owns one multiplexed app-server process and routes calls from the ordinary Agent loop.',
+    methods: [
+      {
+        signature: 'async models(signal?: AbortSignal): Promise<readonly CodexModelInfo[]>',
+        description: 'List models reported by the installed Codex app-server.',
+        parameters: [{ name: 'signal', description: 'Optional cancellation signal for native discovery.' }],
+        returns: 'Native model metadata used by Harness model selection.',
+      },
+      {
+        signature: 'async run(options: GenerateOptions, text: string): Promise<string>',
+        description: 'Run one provider request in a fresh ephemeral Codex thread.',
+        parameters: [{ name: 'options', description: 'Provider-neutral request options from the Harness Agent loop.' }, { name: 'text', description: 'Complete serialized Harness transcript for the native turn.' }],
+        returns: 'The completed native assistant answer.',
       },
     ],
   },
@@ -2623,15 +2685,35 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'AgentFactory',
-    declaration: 'export interface AgentFactory {\n    createAgent(ownerCtx: Context, options: CreateAgentOptions): Promise<AgentHandle>;\n    resume(ownerCtx: Context, options: ResumeAgentOptions): Promise<AgentHandle>;\n}',
+    declaration: 'export interface AgentFactory {\n    createAgent(ownerCtx: Context, options: CreateAgentOptions): Promise<AgentHandle>;\n    resume(ownerCtx: Context, options: ResumeAgentOptions): Promise<AgentHandle>;\n    listModels?(agent: Agent, signal?: AbortSignal): Promise<AgentModelCatalog>;\n    selectModel?(agent: Agent, selection: ModelSelection, signal?: AbortSignal): Promise<ModelSelection>;\n}',
   },
   {
     name: 'AgentHandle',
     declaration: 'export interface AgentHandle {\n    agent: Agent;\n    dispose(): Promise<void>;\n}',
   },
   {
+    name: 'AgentModelCatalog',
+    declaration: 'export interface AgentModelCatalog {\n    current: ModelSelection;\n    groups: AgentModelProviderGroup[];\n}',
+  },
+  {
+    name: 'AgentModelCatalogModel',
+    declaration: 'export interface AgentModelCatalogModel {\n    id: string;\n    name: string;\n    description?: string;\n    reasoning?: AgentModelReasoning;\n}',
+  },
+  {
+    name: 'AgentModelProviderGroup',
+    declaration: 'export interface AgentModelProviderGroup {\n    id: string;\n    name: string;\n    models: AgentModelCatalogModel[];\n}',
+  },
+  {
+    name: 'AgentModelReasoning',
+    declaration: 'export interface AgentModelReasoning {\n    efforts: AgentModelReasoningEffort[];\n    defaultEffort?: string;\n}',
+  },
+  {
+    name: 'AgentModelReasoningEffort',
+    declaration: 'export interface AgentModelReasoningEffort {\n    id: string;\n    name: string;\n    description?: string;\n}',
+  },
+  {
     name: 'AgentOptions',
-    declaration: 'export interface AgentOptions {\n    provider?: string;\n    model?: string;\n    maxTokens?: number;\n}',
+    declaration: 'export interface AgentOptions {\n    provider?: string;\n    model?: string;\n    reasoningEffort?: ReasoningEffortId;\n    maxTokens?: number;\n}',
   },
   {
     name: 'AgentPreset',
@@ -2772,6 +2854,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'CodeRunResult',
     declaration: 'export interface CodeRunResult {\n    value?: CodeJsonValue;\n    logs: string[];\n    error?: CodeRunFailure;\n}',
+  },
+  {
+    name: 'CodexModelInfo',
+    declaration: 'export interface CodexModelInfo {\n    readonly id: string;\n    readonly model: string;\n    readonly displayName: string;\n    readonly description: string;\n    readonly hidden: boolean;\n    readonly isDefault: boolean;\n    readonly defaultReasoningEffort: CodexReasoningEffort;\n    readonly supportedReasoningEfforts: readonly CodexReasoningEffort[];\n}',
+  },
+  {
+    name: 'CodexReasoningEffort',
+    declaration: 'export type CodexReasoningEffort = string;',
   },
   {
     name: 'CollectedOutput',

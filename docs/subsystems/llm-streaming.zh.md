@@ -717,6 +717,33 @@ declare abstract class LlmAdapter {
 
 Generated from source by `scripts/gen-cordis-catalog.ts` (verified fresh by `pnpm run verify-cordis-catalog` in doc-sync; regenerate with `pnpm run gen-cordis-catalog`) — this section is byte-identical in both language sides of the page. Signature blocks use a `ts cordis-catalog` fence and keep the original source JSDoc; dispatch modes are defined in the [primer](../cordis-primer.md#dispatch-modes), and the framework-inherited `ctx` API lives in [cordis-api/inherited.md](../cordis-api/inherited.md).
 
+<a id="ctxcodexllm--codexllmruntime"></a>
+
+### `ctx.codexLlm` — `CodexLlmRuntime`
+
+Owns one multiplexed app-server process and routes calls from the ordinary Agent loop.
+
+```ts cordis-catalog
+/**
+ * List models reported by the installed Codex app-server.
+ *
+ * @param signal Optional cancellation signal for native discovery.
+ * @returns Native model metadata used by Harness model selection.
+ */
+async models(signal?: AbortSignal): Promise<readonly CodexModelInfo[]>
+
+/**
+ * Run one provider request in a fresh ephemeral Codex thread.
+ *
+ * @param options Provider-neutral request options from the Harness Agent loop.
+ * @param text Complete serialized Harness transcript for the native turn.
+ * @returns The completed native assistant answer.
+ */
+async run(options: GenerateOptions, text: string): Promise<string>
+```
+
+Source: [`packages/codex/llm-codex/src/index.ts:205`](../../packages/codex/llm-codex/src/index.ts)
+
 <a id="ctxllm--llmruntime"></a>
 
 ### `ctx.llm` — `LlmRuntime`

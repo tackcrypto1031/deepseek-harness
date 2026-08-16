@@ -8,9 +8,9 @@
  */
 
 import type { Readable, Writable } from 'node:stream'
+import { CodexAppServerClient } from '@deepseek-ai/dsh-codex-app-server'
 import type { ContentBlock } from '@deepseek-ai/dsh-llm'
 import type { SubagentResult } from '@deepseek-ai/dsh-subagent'
-import { JsonRpcLineTransport } from '@deepseek-ai/dsh-sdk-protocol'
 
 type JsonObject = Record<string, unknown>
 
@@ -81,7 +81,7 @@ async function raceAbort<T>(pending: Promise<T>, signal: AbortSignal): Promise<T
  * another product method must first become part of the provider contract.
  */
 export class CodexAppServerWire {
-  private readonly transport: JsonRpcLineTransport
+  private readonly client: CodexAppServerClient
   private readonly fatal = Promise.withResolvers<never>()
   private threadId: string | undefined
   private turnId: string | undefined
@@ -96,33 +96,28 @@ export class CodexAppServerWire {
   private closed = false
 
   constructor(
-    private readonly input: Readable,
+    input: Readable,
     output: Writable,
   ) {
-    this.transport = new JsonRpcLineTransport(input, output)
+    this.client = new CodexAppServerClient(input, output)
     // Fatal protocol state can arrive after the current guarded operation has
     // already settled. Keep the shared rejection observed without inserting
     // another promise-adoption hop into active races.
     void this.fatal.promise.catch(() => {})
-    this.transport.onRequest((method, params) => this.handleServerRequest(method, params))
-    this.transport.onNotification((method, params) => {
+    this.client.setRequestHandler((method, params) => this.handleServerRequest(method, params))
+    this.client.onNotification(({ method, params }) => {
       try {
         this.handleNotification(method, params)
       } catch (error: unknown) {
         this.fail(thrown(error))
       }
     })
-    this.input.on('error', this.onInputError)
-    this.input.on('end', this.onInputEnd)
-    // Pipe errors can race protocol closure and process teardown. Retain both
-    // error listeners for the lifetime of their per-run streams so no late
-    // EPIPE or read failure becomes an unhandled EventEmitter error.
-    output.on('error', this.onOutputError)
+    void this.client.failure.catch((error: unknown) => { this.fail(thrown(error)) })
   }
 
   /** Start reading app-server frames. */
   start(): void {
-    this.transport.start()
+    this.client.start()
   }
 
   /**
@@ -130,19 +125,7 @@ export class CodexAppServerWire {
    * @param signal - unpublished-start cancellation.
    */
   async initialize(signal: AbortSignal): Promise<void> {
-    object(await this.guarded(this.transport.request('initialize', {
-      clientInfo: {
-        name: 'deepseek-harness',
-        title: 'DeepSeek Harness',
-        version: '0.0.1',
-      },
-      capabilities: {
-        experimentalApi: false,
-        requestAttestation: false,
-      },
-    }, signal), signal), 'initialize response')
-    this.transport.notify('initialized')
-    await this.guarded(this.transport.flush(), signal)
+    await this.guarded(this.client.initialize(signal), signal)
   }
 
   /**
@@ -151,16 +134,14 @@ export class CodexAppServerWire {
    * @param signal - unpublished-start cancellation.
    */
   async startThread(cwd: string, signal: AbortSignal): Promise<void> {
-    const response = object(await this.guarded(this.transport.request('thread/start', {
+    const thread = await this.guarded(this.client.startThread({
       cwd,
       ephemeral: true,
-    }, signal), signal), 'thread/start response')
-    const thread = object(response.thread, 'thread/start thread')
-    const id = string(thread.id, 'thread/start thread id')
+    }, signal), signal)
     if (thread.ephemeral !== true) {
       throw new Error('subagent-codex: app-server did not create an ephemeral thread')
     }
-    this.threadId = id
+    this.threadId = thread.id
   }
 
   /**
@@ -177,12 +158,11 @@ export class CodexAppServerWire {
     const completion = Promise.withResolvers<JsonObject>()
     this.turnCompleted = completion
     const threadId = this.threadId as string
-    const response = object(await this.guarded(this.transport.request('turn/start', {
+    const turn = await this.guarded(this.client.startTurn({
       threadId,
-      input: texts.map(text => ({ type: 'text', text, text_elements: [] })),
-    }, signal), signal), 'turn/start response')
-    const turn = object(response.turn, 'turn/start turn')
-    this.commitTurnId(string(turn.id, 'turn/start turn id'))
+      texts,
+    }, signal), signal)
+    this.commitTurnId(turn.id)
 
     const completed = await this.guarded(completion.promise, signal)
     const terminal = object(completed.turn, 'turn/completed turn')
@@ -209,10 +189,7 @@ export class CodexAppServerWire {
    */
   interrupt(): void {
     if (this.threadId === undefined || this.turnId === undefined || this.closed) return
-    void this.transport.request('turn/interrupt', {
-      threadId: this.threadId,
-      turnId: this.turnId,
-    }).catch(() => {})
+    void this.client.interruptTurn(this.threadId, this.turnId).catch(() => {})
   }
 
   /**
@@ -230,8 +207,7 @@ export class CodexAppServerWire {
   close(): void {
     if (this.closed) return
     this.closed = true
-    this.input.off('end', this.onInputEnd)
-    this.transport.close()
+    this.client.close()
   }
 
   private async guarded<T>(pending: Promise<T>, signal: AbortSignal): Promise<T> {
@@ -241,18 +217,6 @@ export class CodexAppServerWire {
 
   private fail(error: Error): void {
     this.fatal.reject(error)
-  }
-
-  private readonly onInputError = (error: Error): void => {
-    this.fail(error)
-  }
-
-  private readonly onOutputError = (error: Error): void => {
-    this.fail(error)
-  }
-
-  private readonly onInputEnd = (): void => {
-    this.fail(new Error('subagent-codex: app-server protocol stream closed'))
   }
 
   private observePendingTurnId(id: string): void {

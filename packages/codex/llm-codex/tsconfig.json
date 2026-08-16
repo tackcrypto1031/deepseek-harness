@@ -1,0 +1,23 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "lib/types"
+  },
+  "include": [
+    "src"
+  ],
+  "references": [
+    { "path": "../../../vendor/cosmokit" },
+    { "path": "../../../vendor/cordis" },
+    { "path": "../../../vendor/schemastery" },
+    { "path": "../../core/agent" },
+    { "path": "../../runtime-diagnostics/invariants" },
+    { "path": "../app-server" },
+    { "path": "../../llm/llm" },
+    { "path": "../../subprocess/subprocess" },
+    { "path": "../../util/timeout" },
+    { "path": "../../interaction/user-approval" },
+    { "path": "../../interaction/user-questions" }
+  ]
+}

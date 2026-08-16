@@ -237,6 +237,22 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
 
 来源：[`packages/core/session/src/types.ts:273`](../packages/core/session/src/types.ts)
 
+### `codex/*`
+
+<a id="codexthread-linked--log-only"></a>
+
+#### `codex/thread-linked` — log-only
+
+```ts persistence-catalog
+/** Pre-turn Codex thread candidate; the latest entry becomes permanent when the first turn starts. */
+'codex/thread-linked': {
+  threadId: string
+  protocolVersion: 1
+}
+```
+
+来源：[`packages/codex/agent-codex/src/types.ts:6`](../packages/codex/agent-codex/src/types.ts)
+
 ### `command/*`
 
 <a id="commanddone--log-only"></a>

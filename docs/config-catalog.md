@@ -86,6 +86,26 @@ Depends on: [`agentCore`](../packages/examples/agent-spine-demo/src/index.ts) ·
 
 Source: [`packages/examples/acp-demo/src/index.ts:39`](../packages/examples/acp-demo/src/index.ts)
 
+<a id="deepseek-aidsh-agent-codex"></a>
+
+## `@deepseek-ai/dsh-agent-codex`
+
+Requires: `agents` · `sessions` · `subprocess`
+
+```ts config-catalog
+/** Deployment-owned app-server process configuration. */
+export interface Config {
+  /** Stable cwd for the shared native process; defaults to the launch cwd. */
+  cwd?: string
+  /** Explicit environment layered through the subprocess service. */
+  env?: Record<string, string>
+  /** Grace in milliseconds for managed process-tree termination. */
+  disposeGraceMs?: number
+}
+```
+
+Source: [`packages/codex/agent-codex/src/index.ts:39`](../packages/codex/agent-codex/src/index.ts)
+
 <a id="deepseek-aidsh-agent-default-model"></a>
 
 ## `@deepseek-ai/dsh-agent-default-model`
@@ -835,6 +855,26 @@ export interface Config {
 ```
 
 Source: [`packages/jobs/jobs-local/src/index.ts:31`](../packages/jobs/jobs-local/src/index.ts)
+
+<a id="deepseek-aidsh-llm-codex"></a>
+
+## `@deepseek-ai/dsh-llm-codex`
+
+Requires: `llm` · `subprocess` · `agents`
+
+```ts config-catalog
+/** Shared native process configuration. Authentication remains owned by the installed Codex CLI. */
+export interface Config {
+  /** Fallback working directory when a request has no Harness Session workspace. */
+  cwd?: string
+  /** Environment values layered onto the managed Codex app-server subprocess. */
+  env?: Record<string, string>
+  /** Grace period for stopping the managed Codex app-server process tree. */
+  disposeGraceMs?: number
+}
+```
+
+Source: [`packages/codex/llm-codex/src/index.ts:40`](../packages/codex/llm-codex/src/index.ts)
 
 <a id="deepseek-aidsh-llm-deepseek"></a>
 
@@ -3130,6 +3170,8 @@ Imported as libraries by other packages; a `cordis.yml` cannot load them.
 - `@deepseek-ai/dsh-client-web` ([`packages/client/web/src/index.ts`](../packages/client/web/src/index.ts))
 - `@deepseek-ai/dsh-client-web-react` ([`packages/client/web-react/src/index.ts`](../packages/client/web-react/src/index.ts))
 - `@deepseek-ai/dsh-cmdline` ([`packages/boot/cmdline/src/index.ts`](../packages/boot/cmdline/src/index.ts))
+- `@deepseek-ai/dsh-codex-app-server` ([`packages/codex/app-server/src/index.ts`](../packages/codex/app-server/src/index.ts))
+- `@deepseek-ai/dsh-codex-web` ([`packages/bundle/codex-web/src/index.ts`](../packages/bundle/codex-web/src/index.ts))
 - `@deepseek-ai/dsh-home-paths` ([`packages/util/home-paths/src/index.ts`](../packages/util/home-paths/src/index.ts))
 - `@deepseek-ai/dsh-hook-protocol` ([`packages/hooks/hook-protocol/src/index.ts`](../packages/hooks/hook-protocol/src/index.ts))
 - `@deepseek-ai/dsh-launch-environment` ([`packages/util/launch-environment/src/index.ts`](../packages/util/launch-environment/src/index.ts))

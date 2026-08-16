@@ -27,6 +27,12 @@
       "path": "../../packages/bundle/base"
     },
     {
+      "path": "../../packages/bundle/codex-web"
+    },
+    {
+      "path": "../../packages/codex/llm-codex"
+    },
+    {
       "path": "../../packages/bundle/headless"
     },
     {

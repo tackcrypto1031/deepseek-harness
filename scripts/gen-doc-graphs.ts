@@ -348,6 +348,21 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'The one concrete loop plugin; extension packages depend on dsh-agent events and services, not on this package.',
   },
   {
+    key: 'codexAgent',
+    pkg: 'agent-codex',
+    title: 'Codex-backed concrete Agent runtime',
+    mode: 'bundle',
+    consumers: ['host-apiproxy'],
+    note: 'Owns the persisted Harness Session to native Codex thread mapping and projects native turn activity through the Agent factory seam.',
+  },
+  {
+    key: 'codexLlm',
+    pkg: 'llm-codex',
+    title: 'Codex subscription provider runtime',
+    mode: 'bundle',
+    note: 'Owns the shared native app-server process and routes ordinary Agent-loop calls through fresh ephemeral Codex threads.',
+  },
+  {
     key: 'goals',
     pkg: 'goal',
     title: 'Same-session goal domain',

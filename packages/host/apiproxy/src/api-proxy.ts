@@ -1110,8 +1110,8 @@ export function createApiProxy(ctx: Context, defaults: ApiProxyDefaults): ApiPro
     ?? DEFAULT_COLD_BLANK_PROBE_MAX_BYTES
   /** The seed model each create/resume declares; re-read so it never goes stale. */
   const agentOptions = (): AgentOptions => {
-    const { provider, model } = defaults.defaultModelSelection()
-    return { provider, model }
+    const { provider, model, reasoningEffort } = defaults.defaultModelSelection()
+    return { provider, model, ...reasoningEffort === undefined ? {} : { reasoningEffort } }
   }
   type WebModelSelectionRef = ModelSelectionRef & { current: ModelSelection }
   const selections = new WeakMap<Agent, WebModelSelectionRef>()
@@ -1854,6 +1854,21 @@ export function createApiProxy(ctx: Context, defaults: ApiProxyDefaults): ApiPro
     if ('error' in found) return { refused: err(request, found.error) }
     const agent = found.agent
     const selection = selectionFor(agent).current
+    try {
+      const runtimeCatalog = await ctx.agents.modelCatalog(agent)
+      if (runtimeCatalog !== undefined) {
+        selectionFor(agent).current = runtimeCatalog.current
+        return { agent }
+      }
+    } catch (error: unknown) {
+      return {
+        refused: err(request, {
+          code: 'model-unavailable',
+          message: error instanceof Error ? error.message : String(error),
+          details: { provider: selection.provider, model: selection.model },
+        }),
+      }
+    }
     if (!routeServed(selection.provider)) {
       return {
         refused: err(request, {
@@ -2273,6 +2288,16 @@ export function createApiProxy(ctx: Context, defaults: ApiProxyDefaults): ApiPro
         const { sessionId } = request.payload
         const found = await agentFor(sessionId)
         if ('error' in found) return err(request, found.error)
+        const runtimeCatalog = await ctx.agents.modelCatalog(found.agent)
+        if (runtimeCatalog !== undefined) {
+          selectionFor(found.agent).current = runtimeCatalog.current
+          return ok(request, {
+            current: { ...runtimeCatalog.current },
+            routable: true,
+            groups: runtimeCatalog.groups,
+            failures: [],
+          })
+        }
         const current = selectionFor(found.agent).current
         const { groups, failures } = await buildModelCatalog(ctx)
         const routable = routeServed(current.provider)
@@ -2285,6 +2310,25 @@ export function createApiProxy(ctx: Context, defaults: ApiProxyDefaults): ApiPro
         if ('error' in found) return err(request, found.error)
         return serializeImageAdmission(found.agent, async () => {
           try {
+            const requested: ModelSelection = {
+              provider,
+              model,
+              ...reasoningEffort === undefined
+                ? {}
+                : { reasoningEffort: ReasoningEffortId(reasoningEffort) },
+            }
+            const runtimeSelected = await ctx.agents.selectRuntimeModel(found.agent, requested)
+            if (runtimeSelected !== undefined) {
+              selectionFor(found.agent).current = runtimeSelected
+              try {
+                await defaults.saveDefaultModelSelection?.(runtimeSelected)
+              } catch (error: unknown) {
+                ctx.logger.warn(
+                  `api-proxy: the model switch applies to this session but was not saved as the default: ${String(error)}`,
+                )
+              }
+              return ok(request, { selected: { ...runtimeSelected } })
+            }
             const resolved = await ctx.llm.resolveCallConfig({
               provider,
               model,

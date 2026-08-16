@@ -14,6 +14,7 @@ import type { Scoped } from '@deepseek-ai/dsh-scope'
 import type { SessionEvent, SessionId } from '@deepseek-ai/dsh-session'
 import type { TypertContext, TypertLookup } from '@deepseek-ai/dsh-typert-protocol'
 import type { Agent, AgentOptions } from './runtime-types.ts'
+import type { AgentModelCatalog, ModelSelection } from './model-selection.ts'
 
 export * from './runtime-types.ts'
 export * from './types.ts'
@@ -211,6 +212,10 @@ export interface AgentFactory {
    * @returns the owned handle after setup, both announcements, and loop start complete.
    */
   resume(ownerCtx: Context, options: ResumeAgentOptions): Promise<AgentHandle>
+  /** Optional model directory for a primary runtime that does not route through ctx.llm. */
+  listModels?(agent: Agent, signal?: AbortSignal): Promise<AgentModelCatalog>
+  /** Optional runtime-owned model switch; absence asks the Host to use ctx.llm. */
+  selectModel?(agent: Agent, selection: ModelSelection, signal?: AbortSignal): Promise<ModelSelection>
 }
 
 /** Thrown when create/resume is called before an agent factory is registered. */
@@ -427,6 +432,43 @@ export class AgentRegistry extends Service {
     const receiver = getTraceable(ownerCtx, target)
     // oxlint-disable-next-line typescript/unbound-method -- Reflect.apply intentionally supplies the caller-traced receiver
     return Reflect.apply(target.resume, receiver, [ownerCtx, options])
+  }
+
+  /**
+   * Read a runtime-owned model directory, or undefined for the ordinary ctx.llm path.
+   * @param agent - live Agent whose runtime owns the current model selection.
+   * @param signal - optional cancellation signal for product-backed discovery.
+   * @returns the runtime catalog, or undefined when selection remains owned by `ctx.llm`.
+   */
+  async modelCatalog(agent: Agent, signal?: AbortSignal): Promise<AgentModelCatalog | undefined> {
+    const target = this.factory?.target
+    if (target === undefined) return undefined
+    // oxlint-disable-next-line typescript/unbound-method -- Reflect.apply supplies the caller-traced receiver
+    const listModels = target.listModels
+    if (listModels === undefined) return undefined
+    const receiver = getTraceable(this.ctx, target)
+    return Reflect.apply(listModels, receiver, [agent, signal])
+  }
+
+  /**
+   * Switch through a runtime-owned model seam, or return undefined for the ctx.llm fallback.
+   * @param agent - live Agent whose future turns receive the selection.
+   * @param selection - complete provider, model, and optional reasoning-effort choice.
+   * @param signal - optional cancellation signal for product-backed validation.
+   * @returns the accepted runtime selection, or undefined when selection remains owned by `ctx.llm`.
+   */
+  async selectRuntimeModel(
+    agent: Agent,
+    selection: ModelSelection,
+    signal?: AbortSignal,
+  ): Promise<ModelSelection | undefined> {
+    const target = this.factory?.target
+    if (target === undefined) return undefined
+    // oxlint-disable-next-line typescript/unbound-method -- Reflect.apply supplies the caller-traced receiver
+    const selectModel = target.selectModel
+    if (selectModel === undefined) return undefined
+    const receiver = getTraceable(this.ctx, target)
+    return Reflect.apply(selectModel, receiver, [agent, selection, signal])
   }
 
   /**

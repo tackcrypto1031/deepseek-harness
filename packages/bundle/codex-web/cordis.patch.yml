@@ -1,0 +1,25 @@
+# Switchable Codex-subscription and API-model browser profile. The ordinary
+# Agent loop keeps one Harness Session authoritative while provider adapters
+# serve each turn selected in the model picker.
+
+- id: agent-default-model
+  config:
+    provider: codex
+    # Sentinel: llm-codex asks app-server to choose its native default.
+    model: codex
+
+- insert:
+    - id: llm-codex
+      name: '@deepseek-ai/dsh-llm-codex'
+      config:
+        cwd: !!js process.cwd()
+
+# The profile is local and subscription-backed; disable the separately owned
+# telemetry exporter so no DeepSeek-operated network endpoint is contacted.
+- id: session-telemetry-otel
+  disabled: true
+
+# The base profile's settings, DeepSeek and optional pi-ai adapters, Agent
+# presets, Harness tools, title generation, and compaction stay active. Codex
+# ignores Harness tool schemas and uses its native CLI configuration, while
+# API providers keep the original Harness loop behavior.

@@ -97,8 +97,11 @@
       "@deepseek-ai/dsh-agent/invariant": ["./packages/core/agent/src/invariant.ts"],
       "@deepseek-ai/dsh-scope/invariant": ["./packages/core/scope/src/invariant.ts"],
       "@deepseek-ai/dsh-agent-loop/invariant": ["./packages/core/agent-loop/src/invariant.ts"],
+      "@deepseek-ai/dsh-codex-app-server": ["./packages/codex/app-server/src"],
+      "@deepseek-ai/dsh-codex-app-server/invariant": ["./packages/codex/app-server/src/invariant.ts"],
       "@deepseek-ai/dsh-*/invariant": [
         "./packages/core/*/src/invariant.ts",
+        "./packages/codex/*/src/invariant.ts",
         "./packages/prompt/*/src/invariant.ts",
         "./packages/llm/*/src/invariant.ts",
         "./packages/shell/*/src/invariant.ts",
@@ -227,6 +230,7 @@
       "@deepseek-ai/dsh-sdk-jsonrpc-server": ["./packages/sdk/server/src"],
       "@deepseek-ai/dsh-*": [
         "./packages/core/*/src",
+        "./packages/codex/*/src",
         "./packages/prompt/*/src",
         "./packages/llm/*/src",
         "./packages/shell/*/src",

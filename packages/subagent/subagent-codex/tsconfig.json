@@ -21,6 +21,9 @@
       "path": "../../core/agent"
     },
     {
+      "path": "../../codex/app-server"
+    },
+    {
       "path": "../../llm/llm"
     },
     {

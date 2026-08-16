@@ -24,6 +24,40 @@ export interface ModelSelectionRef {
   assembled: ModelSelection | undefined
 }
 
+/** One reasoning effort advertised by a primary-agent runtime. */
+export interface AgentModelReasoningEffort {
+  id: string
+  name: string
+  description?: string
+}
+
+/** Reasoning choices for one runtime-owned model. */
+export interface AgentModelReasoning {
+  efforts: AgentModelReasoningEffort[]
+  defaultEffort?: string
+}
+
+/** One model advertised by a primary-agent runtime. */
+export interface AgentModelCatalogModel {
+  id: string
+  name: string
+  description?: string
+  reasoning?: AgentModelReasoning
+}
+
+/** One runtime-owned provider group rendered by generic Host clients. */
+export interface AgentModelProviderGroup {
+  id: string
+  name: string
+  models: AgentModelCatalogModel[]
+}
+
+/** Detached model directory returned by a non-LLM primary runtime. */
+export interface AgentModelCatalog {
+  current: ModelSelection
+  groups: AgentModelProviderGroup[]
+}
+
 /**
  * Couple one mutable selection to Agent-scoped prompt assembly and request routing.
  * Prompt assembly snapshots the selected model before delegating, then applies
